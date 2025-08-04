@@ -1,0 +1,78 @@
+var
+  hpv, lpv, lpc, mAtr, Atr, hpc, Stop: Float;
+  SinalC, SinalV, SinalSC, SinalSV: Boolean;
+  CandleAlta, CandleBaixa: Boolean;
+  MediaCurta, MediaLonga: Float;
+  EntradaCompraValida, EntradaVendaValida: Boolean;
+
+// =====================
+// FUNÇÃO: ZONAS PROIBIDAS DE OPERAÇÃO
+// =====================
+function EmZonaRestrita(preco: real): boolean;
+begin
+  Result := (preco >= 136116) and (preco <= 136393) or
+            (preco >= 136801) and (preco <= 137078) or
+            (preco >= 137489) and (preco <= 137766) or
+            (preco >= 138181) and (preco <= 138457) or
+            (preco >= 138876) and (preco <= 139152) or
+            (preco >= 139574) and (preco <= 139851);
+end;
+
+inicio
+
+  // Cálculos de pontos relevantes
+  hpc := Highest(High, 20);
+  lpc := Lowest(Low, 10);
+
+  hpv := Highest(High, 10);
+  lpv := Lowest(Low, 20);
+
+  atr := AvgTrueRange(20, 0);
+  mAtr := Media(atr, 20);
+
+  MediaCurta := Media(Close, 9);
+  MediaLonga := Media(Close, 21);
+
+  // Verificação de candle
+  CandleAlta  := Close > Open;
+  CandleBaixa := Close < Open;
+
+  // Gatilhos de entrada e saída
+  SinalC  := (Close > hpc[1]);
+  SinalSC := (Close < lpc[1]);
+
+  SinalV  := (Close < lpv[1]);
+  SinalSV := (Close > hpv[1]);
+
+  // Regras para validar a entrada
+  EntradaCompraValida := SinalC and CandleAlta and (MediaCurta >= MediaLonga);
+  EntradaVendaValida  := SinalV and CandleBaixa and (MediaCurta <= MediaLonga);
+
+  // Gerenciamento de posição COMPRADA
+  if IsBought then
+  begin
+    if SinalSC then ClosePosition;
+    SellToCoverStop(BuyPrice - Stop, BuyPrice - Stop - 500);
+  end;
+
+  // Gerenciamento de posição VENDIDA
+  if IsSold then
+  begin
+    if SinalSV then ClosePosition;
+    BuyToCoverStop(SellPrice + Stop, SellPrice + Stop + 500);
+  end;
+
+  // Entrada de nova operação
+  if not HasPosition then
+  begin
+    Stop := mAtr * 2;
+    if Stop = 0 then Stop := 100;
+
+    if EntradaCompraValida and (not EmZonaRestrita(Close)) then
+      BuyAtMarket;
+
+    if EntradaVendaValida and (not EmZonaRestrita(Close)) then
+      SellShortAtMarket;
+  end;
+
+fim;
